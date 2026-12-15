@@ -1,7 +1,7 @@
 {
   "id": 882642838,
   "name": "GKD Demo Feed",
-  "version": 1,
+  "version": 2,
   "updateUrl": "https://raw.githubusercontent.com/xingyu55555/my-gkd-feed/main/dist/gkd.json5",
   "checkUpdateUrl": "https://raw.githubusercontent.com/xingyu55555/my-gkd-feed/main/dist/gkd.version.json5",
   "categories": [
@@ -24,7 +24,7 @@
             {
               "key": 0,
               "matches": [
-                "[text=\"Close\"]"
+                "[text=\"Close demo\"]"
               ]
             }
           ]
