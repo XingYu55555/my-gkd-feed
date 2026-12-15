@@ -1,7 +1,8 @@
 {
   id: "com.example.demo",
   name: "Demo",
+  replaceUpstream: true,
   groups: [
-    { key: 1, name: "Demo", rules: '[text="Close"]' }
+    { key: 1, name: "Demo", rules: '[text="Close demo"]' }
   ]
 }

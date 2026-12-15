@@ -5,6 +5,10 @@ on:
     - cron: "17 3,15 * * *"
   workflow_dispatch:
     inputs:
+      probe_public:
+        description: "Exercise public discovery; publish demo only, without review artifacts or cache"
+        type: boolean
+        default: false
       force_bump:
         description: "Force subscription version increment"
         type: boolean
@@ -79,7 +83,7 @@ jobs:
 
       - name: Restore and save rolling pipeline cache
         uses: actions/cache@v4
-        if: steps.config_check.outputs.has_config == 'true'
+        if: steps.config_check.outputs.has_config == 'true' && !inputs.probe_public
         with:
           path: |
             .cache/discover
@@ -96,6 +100,9 @@ jobs:
           AUDIT_AI_API_KEY: ${{ secrets.AUDIT_AI_API_KEY }}
         run: |
           set -euo pipefail
+          if [ "${{ inputs.probe_public }}" = "true" ]; then
+            cp config/sources.example.json config/sources.json
+          fi
           ARGS=(run --json)
           if [ "${{ inputs.force_bump }}" = "true" ]; then
             ARGS+=(--force-bump)
@@ -105,6 +112,16 @@ jobs:
           fi
           RESULT_JSON=$(node build/composition/cli/index.js "${ARGS[@]}")
           echo "Pipeline summary: ${RESULT_JSON}"
+          if [ "${{ inputs.probe_public }}" = "true" ]; then
+            node -e '
+              const discovery = require("./.cache/discover/verified-sources.json").stats;
+              const audit = require("./.cache/audit/audit-pool.json").stats;
+              const feed = JSON.parse(require("node:fs").readFileSync("dist/gkd.json5", "utf8"));
+              console.log(JSON.stringify({discovery, audit}));
+              if (!discovery.verifiedCount || !audit.totalRulesEvaluated || feed.globalGroups?.length ||
+                  feed.apps?.length !== 1 || feed.apps[0].id !== "com.example.demo") process.exit(1);
+            '
+          fi
           node -e '
             const fs = require("node:fs");
             const res = JSON.parse(process.argv[1]);
@@ -120,7 +137,7 @@ jobs:
 
       - name: Upload review and distribution artifacts
         uses: actions/upload-artifact@v4
-        if: always() && steps.config_check.outputs.has_config == 'true'
+        if: always() && steps.config_check.outputs.has_config == 'true' && !inputs.probe_public
         with:
           name: gkd-feed-artifacts
           retention-days: 7
