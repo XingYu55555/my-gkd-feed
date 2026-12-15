@@ -1,0 +1,35 @@
+{
+  "id": 882642838,
+  "name": "GKD Demo Feed",
+  "version": 1,
+  "updateUrl": "https://raw.githubusercontent.com/xingyu55555/my-gkd-feed/main/dist/gkd.json5",
+  "checkUpdateUrl": "https://raw.githubusercontent.com/xingyu55555/my-gkd-feed/main/dist/gkd.version.json5",
+  "categories": [
+    {
+      "key": 99,
+      "name": "其他",
+      "enable": true
+    }
+  ],
+  "apps": [
+    {
+      "id": "com.example.demo",
+      "name": "Demo",
+      "groups": [
+        {
+          "key": 1156144631,
+          "name": "其他-Demo [custom]",
+          "enable": true,
+          "rules": [
+            {
+              "key": 0,
+              "matches": [
+                "[text=\"Close\"]"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
