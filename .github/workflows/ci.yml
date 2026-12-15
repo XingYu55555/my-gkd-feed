@@ -1,0 +1,122 @@
+name: CI Quality Gate
+
+on:
+  push:
+    paths:
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "tsconfig.json"
+      - "biome.json"
+      - "vitest.config.ts"
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/pipeline.yml"
+      - ".gitignore"
+      - "_tools/**"
+      - "_shared/**"
+      - "stages/**"
+      - "docs/**"
+      - "README.md"
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify (Linux Node ${{ matrix.node-version }})
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [24.16.0]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm run verify
+
+      - name: Template Neutrality Guard
+        if: github.event.repository.is_template == true
+        run: |
+          set -euo pipefail
+          for forbidden in dist/gkd.json5 dist/gkd.version.json5 .cache .audit feed.meta.json; do
+            if [ -e "$forbidden" ]; then
+              echo "Forbidden runtime artifact tracked or present in template repo: $forbidden"
+              exit 1
+            fi
+          done
+          for cfg in config/*.json; do
+            if [ -e "$cfg" ] && [[ "$cfg" != *.example.json ]]; then
+              echo "Forbidden active config in template repo: $cfg"
+              exit 1
+            fi
+          done
+
+  windows-compat:
+    name: Windows Compatibility (Node 24)
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm build
+
+      - run: pnpm test
+
+  docs-check:
+    name: Docs Link Integrity
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: python -I _tools/links.py
+
+  security-audit:
+    name: Dependency Security Audit
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.16.0
+          cache: "pnpm"
+
+      - run: pnpm install --frozen-lockfile
+
+      - run: pnpm audit --audit-level=high

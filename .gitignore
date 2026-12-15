@@ -1,0 +1,43 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# Node.js / TypeScript
+node_modules/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+.pnpm-store/
+build/
+coverage/
+dist/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local environment secrets and temporary caches
+.env
+.env.local
+.env.*.local
+*.log
+tmp/
+
+# Pipeline runtime state and user local active configs
+.cache/
+.audit/
+feed.meta.json
+config/*.json
+!config/*.example.json
+custom/apps/*
+!custom/apps/.gitkeep
+custom/global/*
+!custom/global/.gitkeep

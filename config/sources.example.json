@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "self": {
+    "repo": ""
+  },
+  "pinned": [],
+  "seeds": [],
+  "discover": {
+    "enabled": true,
+    "mode": "auto",
+    "topN": 20,
+    "maxProbeCandidates": 40,
+    "queries": {
+      "federatedTopic": {
+        "query": "topic:gkd-personal-feed archived:false",
+        "sort": "updated",
+        "quotaRatio": 0.3
+      },
+      "subscriptionTopic": {
+        "query": "topic:gkd-subscription archived:false",
+        "sort": "stars",
+        "quotaRatio": 0.4
+      },
+      "keywordQuery": {
+        "query": "\"gkd.json5\" OR \"gkd subscription\" in:name,description,readme archived:false",
+        "sort": "updated",
+        "quotaRatio": 0.3
+      }
+    },
+    "excludeRepos": [
+      "gkd-kit/gkd",
+      "gkd-kit/inspect",
+      "gkd-kit/selector",
+      "gkd-kit/subscription-template"
+    ]
+  },
+  "approvedDiscovered": [],
+  "blacklist": {
+    "repos": [],
+    "urlPrefixes": []
+  },
+  "limits": {
+    "maxSubscriptionBytes": 20971520,
+    "maxMetaBytes": 262144,
+    "maxDocBytes": 1048576,
+    "maxJsonDepth": 32,
+    "ttfbTimeoutMs": 15000,
+    "idleTimeoutMs": 15000,
+    "totalTimeoutMs": 60000,
+    "maxConcurrency": 5,
+    "maxRedirects": 3,
+    "maxEntriesPerSeed": 100,
+    "maxAggregatorHop": 1,
+    "maxConsecutiveFailures": 3
+  }
+}

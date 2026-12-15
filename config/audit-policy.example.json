@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "keywordsVersion": 1,
+  "sensitivePackages": [],
+  "extraSystemPackages": [],
+  "requireSnapshotForDiscover": false,
+  "limits": {
+    "maxSelectorLength": 2048,
+    "maxAstSegments": 24,
+    "maxSelectorsPerRule": 32,
+    "maxRegexLength": 512,
+    "maxGlobalMatchTimeMs": 15000,
+    "maxPackItems": 15,
+    "maxPackBytes": 32768
+  },
+  "snapshots": {
+    "verifySnapshots": false,
+    "trustedDomains": ["i.gkd.li"],
+    "maxSnapshotsPerRun": 30,
+    "maxSnapshotsPerRule": 2,
+    "maxDownloadBytes": 10485760,
+    "maxUnzippedBytes": 20971520,
+    "maxCompressionRatio": 100,
+    "matchTimeoutMs": 500
+  },
+  "aiSuggest": {
+    "enabled": false,
+    "maxBatchSize": 10,
+    "maxCallsPerRun": 20,
+    "timeoutMs": 30000,
+    "providers": []
+  }
+}

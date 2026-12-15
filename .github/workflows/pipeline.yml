@@ -1,0 +1,183 @@
+name: Personal GKD Feed Pipeline
+
+on:
+  schedule:
+    - cron: "17 3,15 * * *"
+  workflow_dispatch:
+    inputs:
+      force_bump:
+        description: "Force subscription version increment"
+        type: boolean
+        required: false
+        default: false
+      allow_empty_output:
+        description: "Allow zero-rule output to overwrite existing subscription"
+        type: boolean
+        required: false
+        default: false
+  push:
+    paths:
+      - "config/**"
+      - "custom/**"
+
+concurrency:
+  group: gkd-personal-feed-pipeline-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build Personal GKD Feed
+    if: ${{ github.event.repository.is_template == false && (github.event_name != 'push' || github.actor != 'github-actions[bot]') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # Optional: uncomment to sync pending review summary to a GitHub Issue
+      # issues: write
+    outputs:
+      changed: ${{ steps.run_pipeline.outputs.changed }}
+      should_deploy_pages: ${{ steps.run_pipeline.outputs.should_deploy_pages }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check active configuration
+        id: config_check
+        run: |
+          if [ ! -f config/subscribe.json ]; then
+            echo "has_config=false" >> "$GITHUB_OUTPUT"
+            echo "Notice: config/subscribe.json not found. Copy config/*.example.json to config/*.json (or run 'node build/composition/cli/index.js init') and commit before running the pipeline."
+          else
+            echo "has_config=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@v4
+        if: steps.config_check.outputs.has_config == 'true'
+
+      - uses: actions/setup-node@v4
+        if: steps.config_check.outputs.has_config == 'true'
+        with:
+          node-version: "24.16.0"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        if: steps.config_check.outputs.has_config == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Build TypeScript artifacts
+        if: steps.config_check.outputs.has_config == 'true'
+        run: pnpm build
+
+      - name: Ensure companion config defaults exist
+        if: steps.config_check.outputs.has_config == 'true'
+        run: node build/composition/cli/index.js init
+
+      - name: Compute auditPolicyVersion hash
+        id: policy
+        if: steps.config_check.outputs.has_config == 'true'
+        run: |
+          HASH=$(node build/composition/cli/index.js print-policy-hash)
+          echo "hash=${HASH}" >> "$GITHUB_OUTPUT"
+
+      - name: Restore and save rolling pipeline cache
+        uses: actions/cache@v4
+        if: steps.config_check.outputs.has_config == 'true'
+        with:
+          path: |
+            .cache/discover
+            .cache/audit
+          key: gkd-cache-${{ steps.policy.outputs.hash }}-${{ github.run_id }}
+          restore-keys: |
+            gkd-cache-${{ steps.policy.outputs.hash }}-
+
+      - name: Run 3-stage GKD feed pipeline
+        id: run_pipeline
+        if: steps.config_check.outputs.has_config == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUDIT_AI_API_KEY: ${{ secrets.AUDIT_AI_API_KEY }}
+        run: |
+          set -euo pipefail
+          ARGS=(run --json)
+          if [ "${{ inputs.force_bump }}" = "true" ]; then
+            ARGS+=(--force-bump)
+          fi
+          if [ "${{ inputs.allow_empty_output }}" = "true" ]; then
+            ARGS+=(--allow-empty-output)
+          fi
+          RESULT_JSON=$(node build/composition/cli/index.js "${ARGS[@]}")
+          echo "Pipeline summary: ${RESULT_JSON}"
+          node -e '
+            const fs = require("node:fs");
+            const res = JSON.parse(process.argv[1]);
+            const shouldDeploy = Boolean(res.pagesEnabled) && fs.existsSync("dist/gkd.json5") &&
+              (res.changed || process.env.GITHUB_EVENT_NAME !== "schedule");
+            const out = [
+              "changed=" + (res.changed ? "true" : "false"),
+              "version=" + String(res.version ?? 0),
+              "should_deploy_pages=" + (shouldDeploy ? "true" : "false")
+            ].join("\n") + "\n";
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, out);
+          ' "${RESULT_JSON}"
+
+      - name: Upload review and distribution artifacts
+        uses: actions/upload-artifact@v4
+        if: always() && steps.config_check.outputs.has_config == 'true'
+        with:
+          name: gkd-feed-artifacts
+          retention-days: 7
+          include-hidden-files: true
+          if-no-files-found: ignore
+          path: |
+            .audit/pending-review.json
+            .audit/review-pack*.md
+            .cache/aggregate/pool-catalog.json
+            dist/gkd.json5
+
+      - name: Commit and push updated distribution artifacts
+        if: steps.config_check.outputs.has_config == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          node _tools/stage-release.mjs
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(feed): update subscription v${{ steps.run_pipeline.outputs.version }} [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          else
+            echo "No distribution changes detected; skipping commit."
+          fi
+
+  deploy_pages:
+    name: Deploy GitHub Pages
+    needs: build
+    if: ${{ needs.build.outputs.should_deploy_pages == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Prepare static Pages directory
+        run: |
+          set -euo pipefail
+          mkdir -p _site
+          cp dist/gkd.json5 dist/gkd.version.json5 dist/audit-report.md _site/
+          if [ -f feed.meta.json ]; then
+            cp feed.meta.json _site/
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
