@@ -1,0 +1,7 @@
+{
+  id: "com.example.demo",
+  name: "Demo",
+  groups: [
+    { key: 1, name: "Demo", rules: '[text="Close"]' }
+  ]
+}

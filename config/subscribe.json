@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "subscription": {
+    "name": "GKD Demo Feed"
+  },
+  "apps": {
+    "mode": "allowlist",
+    "allowlist": ["com.example.demo"],
+    "blocklist": [],
+    "perAppOverrides": {}
+  },
+  "globalRules": {
+    "enabled": false,
+    "blockSources": [],
+    "maxGroups": 20,
+    "applySensitiveExclusionsToCustom": false
+  },
+  "filters": {
+    "includeDisabledGroups": false,
+    "categories": {
+      "include": [],
+      "exclude": []
+    }
+  },
+  "ruleOverrides": {
+    "byFingerprint": {},
+    "bySourceGroup": {}
+  },
+  "distribution": {
+    "primaryChannel": "raw",
+    "pagesEnabled": false,
+    "bumpVersionOnMetadataChange": false
+  },
+  "federation": {
+    "enabled": false,
+    "publishFeedMeta": false
+  }
+}
