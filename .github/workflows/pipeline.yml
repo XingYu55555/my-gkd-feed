@@ -101,6 +101,8 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ inputs.probe_public }}" = "true" ]; then
+            cp config/sources.json "$RUNNER_TEMP/instance-sources.json"
+            trap 'cp "$RUNNER_TEMP/instance-sources.json" config/sources.json' EXIT
             cp config/sources.example.json config/sources.json
           fi
           ARGS=(run --json)
